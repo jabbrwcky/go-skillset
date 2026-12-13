@@ -18,6 +18,19 @@ Source: Go 1.27.2 standard library. Paths are relative to `GOROOT/src`. Counts c
 - Do not copy the loop variable. Go 1.22 made loop variables per-iteration. Only 24 leftover `tt := tt` lines remain in the tree.
 - `t.Parallel()` is not universal: 835 uses, mostly in `cmd/go` and `net/http`. `strings`, `strconv`, and `net/url` use none. Add it for slow or I/O-bound tests.
 
+## Rules from go.dev TestComments
+
+- Keep going after a failure: use `t.Error`, not `t.Fatal`, so one run reports all problems. Use `t.Fatal` for setup failures and inside `t.Run` subtests, where it ends only that subtest. Without `t.Run`, use `t.Error` and `continue`.
+- Compare whole structures. Build the expected value and compare once, not field by field.
+- Compare stable results only. Do not compare exact `json.Marshal` bytes or other output you do not control.
+- Say which function and input failed. Do not identify a case by its table index. Name the case or print the input.
+- State the order: `YourFunc(%v) = %v, want %v`. Put got before want and say so in the message. For diffs write `diff -want +got` and print a newline before the diff.
+- Choose subtest names that stay readable after escaping. The runner replaces spaces with underscores.
+- Do not string-compare error messages to test the kind of error. Test with `errors.Is` or `errors.As`, or test for non-nil. Checking that a message contains a parameter name is fine.
+- Use a table when the check logic is shared. Use separate functions when it differs (for example one table for success and one for errors).
+- Call `t.Helper()` in helpers, but do not build assertion libraries. go.dev recommends `github.com/google/go-cmp/cmp` (`cmp.Equal`, `cmp.Diff`) over `reflect.DeepEqual` for complex structs. The standard library itself uses neither a diff library nor `cmp.Diff` (0 uses). Add `go-cmp` only when you compare large nested structures.
+- A new package ships with a runnable `Example` or a test that shows a full call sequence.
+
 ## Failure messages
 
 - No assertion library: `testify` appears 0 times. Comparison uses `reflect.DeepEqual` (515) and `slices.Equal` (323), then `t.Errorf`.
@@ -38,11 +51,15 @@ By release:
 
 Use `b.Loop()` and `t.Context()` in new code.
 
+`b.Loop()` rules (go.dev `blog/testing-b-loop`): it keeps compiler optimizations from deleting the loop body, runs setup and cleanup outside the timing, and runs the benchmark function once per `-count`. Use exactly one loop per benchmark and do not mix it with a `b.N` loop. Manage the timer yourself for per-iteration setup (`b.StopTimer`, `b.StartTimer`). A sub-nanosecond result usually means the call was optimized away. Go 1.26 no longer blocks inlining in the loop body.
+
 Other packages: `testing/fstest` (a `MapFS`, and `TestFS` to test any `fs.FS` implementation), `testing/iotest` (readers and writers that misbehave on purpose), `testing/quick`, `testing/slogtest`, `net/http/httptest` (`NewServer` 86 uses, `NewRecorder` 46).
 
 ## testing/synctest
 
 `synctest.Test(t, func(t *testing.T) {...})` runs the function in a bubble with a fake clock. The clock starts at midnight UTC on 2000-01-01. Time advances only when every goroutine in the bubble is durably blocked. `synctest.Wait()` waits until they are. About 542 call sites in 39 files, mostly `net/http`, `net/http/internal/http2`, and `database/sql`. Use it for timeouts, retries, and tickers so tests run fast and never flake.
+
+More rules (go.dev `blog/testing-time`): `Wait` gives synchronization, but the passage of time does not, so sleeping and then reading a variable still races without a `Wait`. The race detector understands `Wait`. Mutexes are not durably blocking, so the fake clock does not advance while a goroutine waits on one. A pending `time.AfterFunc` never runs after the root function returns. Clean up background goroutines before the test function returns, or the test panics with "main bubble goroutine has exited but blocked goroutines remain". Timers that fire at the same instant fire in random order. Read the Go 1.25 API from `blog/testing-time`. The older `blog/synctest` page describes the removed `synctest.Run`.
 
 ## Golden files and testdata
 

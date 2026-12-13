@@ -10,6 +10,20 @@ Source: Go 1.27.2 standard library. Paths are relative to `GOROOT/src`.
 - Message style across 1728 `errors.New` calls: 63% start with a lowercase `pkg: ` prefix (`"http: Server closed"`, `"sync: negative WaitGroup counter"`). None end with a period.
 - A function that cannot support an operation returns an error that wraps `errors.ErrUnsupported`. Callers test with `errors.Is(err, errors.ErrUnsupported)`. The doc says to add context and not return the bare value (`errors/errors.go`).
 
+## Design the error surface
+
+Source: go.dev `blog/go1.13-errors`, `blog/errors-are-values`.
+
+- Wrapping makes the wrapped error part of your API. "Wrap an error to expose it to callers. Do not wrap an error when doing so would expose implementation details." Wrapping changes what programs can inspect and does not change the text.
+- Hide a cause on purpose with `fmt.Errorf("...: %v", err)`. Keep it with `%w`.
+- Document which error properties callers can rely on. To expose a sentinel, return an error that wraps it (`fmt.Errorf("%q: %w", name, ErrNotFound)`) and document "returns an error wrapping ErrNotFound". Do not return the sentinel bare, so you can add context later. The exception is a sentinel that callers compare with `==`, such as `io.EOF`.
+- Prefer `errors.Is` and `errors.As` (or `AsType`) over `errors.Unwrap`.
+- Do not use `fmt.Errorf` for an error whose type callers must inspect. Define a type.
+- Errors are values and can be programmed. To avoid an `if err != nil` after every call, record the first error and turn later calls into no-ops (`bufio.Scanner.Err`, an `errWriter` that stores `err`). The cost is that the caller cannot tell how far the work got. Always read the stored error.
+- Return `(value, ok)` or `(value, err)`, never an in-band sentinel (`-1`, `""`).
+- Never discard an error with `_`.
+- Error strings start lowercase and do not end with punctuation, unless they start with a proper noun or acronym. This does not apply to log messages. The `pkg: ` prefix is a standard library habit and not a go.dev rule.
+
 ## Typed errors
 
 Use a struct type when callers need fields.

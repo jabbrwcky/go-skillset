@@ -45,13 +45,24 @@ Source: Go 1.27.2 standard library. Paths are relative to `GOROOT/src`. Counts c
 
 ## Goroutine lifecycle
 
-Every goroutine has an owner that stops it and can wait for it.
+Every goroutine has a guaranteed exit path, and its lifetime is clear to the reader. go.dev (CodeReviewComments, "Goroutine Lifetimes"): "When you spawn goroutines, make it clear when, or whether, they exit." Goroutines are never collected, so a leaked goroutine keeps its heap references alive. The owner waits for a goroutine when results or shared state depend on it. Sometimes the right fix is a buffer so the sender can always finish, with no waiting owner.
 
 - `database/sql/sql.go`: `OpenDB` creates `ctx, cancel := context.WithCancel(...)`, stores `stop: cancel`, and starts `go db.connectionOpener(ctx)`. The loop is `for { select { case <-ctx.Done(): return; case <-db.openerCh: ... } }`. `Close` calls `db.stop()`.
 - `net/http/transport.go`: each connection starts `readLoop` and `writeLoop`. `closech chan struct{}` ("closed when conn closed") ends them. `writeLoopDone` is closed with `defer close(...)`, so waiting on it is safe.
 - `os/exec`: `Start` spawns `watchCtx`, and `Wait` joins it. `Cmd.Cancel` and `WaitDelay` control how a cancelled command ends. `WaitDelay` bounds the wait for output copying and makes `Wait` return `ErrWaitDelay`.
 - Timers (Go 1.23): channel timers are unbuffered and unreferenced timers are collected. `Reset` and `Stop` leave no stale value, so manual draining is gone (`time/sleep.go`). For `AfterFunc`, `Reset` does not wait for an earlier `f`, so runs can overlap.
 - `context.AfterFunc` returns `stop() bool` that does not wait for `f`.
+
+## Pipelines and leaks (go.dev blog/pipelines)
+
+- A stage closes its outbound channels when all sends are done. It keeps receiving until its inbound channels close or its senders are unblocked.
+- A send on a closed channel panics, so finish all sends before `close`. With several senders use a `WaitGroup` and one goroutine that runs `wg.Wait(); close(out)`, started after the `Add` calls.
+- Cancel with a done channel or `ctx.Done()`. Every send becomes `select { case out <- v: case <-done: return }`. Closing the channel broadcasts to all senders.
+- Do not size a buffer to make the program happen to work. That is fragile. A buffer sized to the sender count is a valid leak fix.
+- Bound parallelism with a fixed worker pool. One goroutine per item can exhaust memory.
+- Call `wg.Add` before the `go` statement. Do not call `wg.Wait()` inside the loop that starts the goroutines. It deadlocks. Misplaced `Add` calls are flagged by the `waitgroup` vet analyzer (Go 1.25).
+- A goroutine counts as leaked "if it is blocked, but the conditions needed to unblock it can never be met". Common causes: an early return with an unbuffered result channel, a `range` over a channel that is never closed, a missing unlock, `Start` without `Stop`. Go 1.27 adds a `goroutineleak` profile in `runtime/pprof` and at `/debug/pprof/goroutineleak`. It ignores goroutines blocked in file or network I/O.
+- Push concurrency up the call stack. Prefer a synchronous function and let the caller write `go f()`.
 
 ## Channel patterns
 

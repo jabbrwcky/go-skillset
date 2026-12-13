@@ -14,7 +14,7 @@ The standard library configures behavior with a struct, not with functional opti
 - There is no public `func(*T)` option type in the standard library proper. The only two are in vendored `x/net/idna` and `x/text/unicode/bidi`.
 - `crypto/tls.Config` documents "must not be modified after it is passed to a TLS function" and offers `Clone()`.
 
-Exception: `encoding/json/v2` (Go 1.27, behind `GOEXPERIMENT=jsonv2`) takes variadic `...jsonopts.Options`. Each option is a constructor such as `json.Deterministic(true)`. Combine with `JoinOptions`, read with `GetOption`. This is a value style, not `func(*T)`. Use it when one call site needs many independent switches that compose.
+Exception: `encoding/json/v2` (generally available in Go 1.27, no experiment needed; `GOEXPERIMENT=nojsonv2` opts out) takes variadic `...jsonopts.Options`. Each option is a constructor such as `json.Deterministic(true)`. Combine with `JoinOptions`, read with `GetOption`. This is a value style, not `func(*T)`. Use it when one call site needs many independent switches that compose.
 
 Default for new code: a config struct whose zero value works. Document the zero value of each field.
 
@@ -41,6 +41,8 @@ Default for new code: a config struct whose zero value works. Document the zero 
 
 ## Accept interfaces, return structs
 
+The go.dev rule (CodeReviewComments) is narrower than the slogan. The consumer defines the interface, "do not define interfaces before they are used", and the implementing package returns concrete types. See `style.md`.
+
 - Return structs: `os.Open` (`*os.File`), `bufio.NewReader`, `json.NewDecoder`, `http.NewRequestWithContext`, `NewServeMux`.
 - Return interfaces when the concrete type is an implementation detail or varies by platform or algorithm: `net.Dial` (`Conn`), `sha256.New` (`hash.Hash`), `aes.NewCipher` (`cipher.Block`), `io.LimitReader`, `errors.New`.
 
@@ -54,7 +56,8 @@ Default for new code: a config struct whose zero value works. Document the zero 
 ## context.Context
 
 - First parameter, named `ctx`. 83 exported functions follow this. Never store a Context in a struct (`context/context.go`).
-- Where the standard library does store one, the field is unexported and short-lived: `net/http/request.go` ("unexported to prevent people from using Context wrong"), `crypto/tls/common.go`.
+- The one accepted exception is backward compatibility. `net/http.Request` keeps an unexported `ctx` field for "the lifetime of the Request" (`net/http/request.go`, "unexported to prevent people from using Context wrong"). go.dev (`blog/context-and-structs`) prefers a duplicate `XxxContext` function over a struct field. A method whose signature must match an existing interface can also lack a `ctx` parameter (CodeReviewComments).
+- Do not create custom Context types or use other interfaces in place of `Context` in signatures. Passing one `ctx` to several calls is fine because contexts are immutable.
 - Add a `...Context` sibling instead of changing a signature: `NewRequestWithContext`, `Dialer.DialContext`, 18 `...Context` methods in `database/sql/sql.go`.
 - Keys: an unexported type (`type key int`) plus `NewContext` and `FromContext` helpers.
 - `CancelFunc` does not wait for work, is safe to call from many goroutines, and is idempotent.
