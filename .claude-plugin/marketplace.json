@@ -5,7 +5,7 @@
   },
   "metadata": {
     "description": "Go development conventions: language/deps, coding patterns, web, CLI, architecture & docs, git workflow, observability, CI.",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "plugins": [
     {
