@@ -5,6 +5,7 @@ Go development conventions, packaged as installable Claude skills:
 | Skill | Covers |
 |---|---|
 | `go-conventions` | Language choice, stdlib-first, dependency policy |
+| `go-coding` | Code layout, API design, style, errors, concurrency, testing, doc comments, and release notes, from the Go standard library and go.dev |
 | `go-web-interfaces` | templ, Tailwind, air |
 | `go-cli-interfaces` | kong, YAML config, mango-kong, shell completions, XDG paths |
 | `architecture-and-documentation` | ADRs, writing style, docs/ layout |

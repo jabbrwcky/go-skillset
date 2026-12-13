@@ -4,7 +4,7 @@
     "name": "Jens Hausherr"
   },
   "metadata": {
-    "description": "Go development conventions: language/deps, web, CLI, architecture & docs, git workflow, observability, CI.",
+    "description": "Go development conventions: language/deps, coding patterns, web, CLI, architecture & docs, git workflow, observability, CI.",
     "version": "1.0.0"
   },
   "plugins": [
@@ -12,6 +12,11 @@
       "name": "go-conventions",
       "source": "./plugins/go-conventions",
       "description": "Core Go development conventions covering language choice and dependency policy. Use Go as the implementation language for new software. Prefer the Go standard library over third-party dependencies whenever it offers equivalent functionality, and prefer actively maintained packages over implementing functionality from scratch when a dependency is warranted. Always apply this whenever writing, planning, reviewing, or refactoring Go code, or whenever deciding whether to add a dependency versus using stdlib or writing custom code."
+    },
+    {
+      "name": "go-coding",
+      "source": "./plugins/go-coding",
+      "description": "Implementation and code-organization patterns for Go, extracted from the Go 1.27.2 standard library source and cross-checked against go.dev documentation. Covers package and file layout, naming and style, platform build tags, generated files, API design (config structs, zero values, small interfaces, iterators, generics), error handling, concurrency, allocation and performance, testing (table tests, export_test.go, examples, golden files, synctest), doc comments, and compatibility rules. Always apply this whenever writing, structuring, reviewing, or refactoring Go code, designing a Go package API, laying out a Go repository, or writing Go tests and doc comments."
     },
     {
       "name": "go-web-interfaces",
